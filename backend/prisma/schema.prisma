@@ -1,0 +1,147 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  company
+  photographer
+  guest
+}
+
+enum EventStatus {
+  pending
+  processing
+  completed
+  failed
+}
+
+enum JobStatus {
+  queued
+  processing
+  completed
+  failed
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String?  @unique
+  phone        String?  @unique
+  passwordHash String?
+  name         String?
+  avatar       String?
+  googleId     String?  @unique
+  role         Role
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  events       Event[]
+  refreshTokens RefreshToken[]
+
+  @@index([email])
+  @@index([phone])
+  @@index([googleId])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([token])
+  @@index([userId])
+}
+
+model Event {
+  id             String      @id @default(uuid())
+  name           String
+  description    String?
+  coverImage     String?
+  photographerId String
+  photographer   User        @relation(fields: [photographerId], references: [id], onDelete: Cascade)
+  status         EventStatus @default(pending)
+  shareToken     String      @unique @default(uuid())
+  totalImages    Int         @default(0)
+  processedImages Int        @default(0)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  images         Image[]
+  jobs           Job[]
+
+  @@index([photographerId])
+  @@index([shareToken])
+}
+
+model Image {
+  id          String   @id @default(uuid())
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  r2Key       String
+  r2Url       String
+  thumbnailKey String?
+  thumbnailUrl String?
+  fileName    String
+  fileSize    Int
+  mimeType    String
+  width       Int?
+  height      Int?
+  faceCount   Int      @default(0)
+  isProcessed Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  faceEncodings FaceEncoding[]
+
+  @@index([eventId])
+}
+
+model FaceEncoding {
+  id        String   @id @default(uuid())
+  imageId   String
+  image     Image    @relation(fields: [imageId], references: [id], onDelete: Cascade)
+  encoding  Bytes    // face embedding vector stored as bytes
+  boundingBox Json   // { x, y, width, height }
+  confidence Float
+  createdAt DateTime @default(now())
+
+  @@index([imageId])
+}
+
+model Job {
+  id        String    @id @default(uuid())
+  eventId   String
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  bullJobId String?
+  status    JobStatus @default(queued)
+  progress  Int       @default(0)
+  total     Int       @default(0)
+  processed Int       @default(0)
+  error     String?
+  startedAt DateTime?
+  completedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([eventId])
+}
+
+model OtpVerification {
+  id        String   @id @default(uuid())
+  phone     String
+  code      String
+  expiresAt DateTime
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([phone])
+}
